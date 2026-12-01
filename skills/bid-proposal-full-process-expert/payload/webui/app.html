@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地隐私版标书 · 工作台</title>
+<style>
+  :root{
+    --bg:#f5f7fa; --card:#ffffff; --ink:#1f2937; --sub:#6b7280;
+    --line:#e5e7eb; --blue:#2563eb; --blue-d:#1d4ed8;
+    --ok:#16a34a; --err:#dc2626; --warn:#d97706;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  header{background:linear-gradient(90deg,#1e3a8a,#2563eb);color:#fff;
+    padding:18px 24px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  header h1{margin:0;font-size:20px}
+  header p{margin:4px 0 0;opacity:.9;font-size:13px}
+  .wrap{max-width:960px;margin:20px auto;padding:0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .card h2{margin:0 0 12px;font-size:16px;color:var(--blue-d);
+    border-left:4px solid var(--blue);padding-left:10px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button{background:var(--blue);color:#fff;border:none;border-radius:8px;
+    padding:9px 16px;font-size:14px;cursor:pointer;transition:.15s}
+  button:hover{background:var(--blue-d)}
+  button.ghost{background:#eef2ff;color:var(--blue-d)}
+  button.ghost:hover{background:#e0e7ff}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  input[type=file]{font-size:13px}
+  input[type=number]{width:80px;padding:7px;border:1px solid var(--line);border-radius:8px}
+  textarea{width:100%;min-height:220px;border:1px solid var(--line);border-radius:8px;
+    padding:10px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}
+  label{font-size:13px;color:var(--sub);display:inline-flex;align-items:center;gap:6px}
+  .hint{font-size:12px;color:var(--sub);margin:6px 0 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:680px){.grid{grid-template-columns:1fr}.wrap{max-width:100%}}
+  .tabs{display:flex;gap:8px;margin-bottom:10px}
+  .tab{padding:6px 14px;border:1px solid var(--line);border-radius:20px;cursor:pointer;font-size:13px;background:#fff}
+  .tab.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+  #log{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:12px;
+    font:12px/1.5 ui-monospace,Menlo,monospace;max-height:200px;overflow:auto;white-space:pre-wrap}
+  .badge{display:inline-block;background:#dcfce7;color:var(--ok);border-radius:6px;
+    padding:2px 8px;font-size:12px;margin-left:8px}
+  .warn{color:var(--warn)}
+</style>
+</head>
+<body>
+<header>
+  <h1>本地隐私版标书 · 工作台</h1>
+  <p>招标文件只在本机读取与生成，全程不联网、不调用任何云端 API。文件不出这台电脑。</p>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>① 上传招标文件并抽取文本</h2>
+    <div class="row">
+      <input type="file" id="file" accept=".pdf,.doc,.docx">
+      <button id="extractBtn">抽取文本</button>
+      <span class="hint" id="extractHint">支持 PDF / Word（.doc 经本机 textutil 转换）</span>
+    </div>
+    <div class="hint">抽取出的全文会显示在下方，可直接复制去交给 AI 产出 facts.json（点“复制 facts 提示词”）。</div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" id="copyPromptBtn">复制 facts 提示词</button>
+      <span class="hint" id="charHint"></span>
+    </div>
+    <textarea id="text" placeholder="抽取后的招标文件全文将显示在这里…" style="margin-top:10px"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>② 粘贴结构化 JSON（AI 产出）</h2>
+    <div class="tabs">
+      <div class="tab on" data-tab="facts">facts.json（生成/合规用）</div>
+      <div class="tab" data-tab="interpret">interpret.json（解读报告用）</div>
+    </div>
+    <textarea id="facts" placeholder='把 AI 产出的 facts.json 粘贴到这里，例如：
+{
+  "proj_name": "…", "proj_no": "…", "quote": 56500,
+  "packages": [{"pkg":"1","pkg_name":"…","max_price":56800,"budget":56800}],
+  "qual": ["具有独立承担民事责任的能力", "…"],
+  "scoring": {"price":{"score":10},"biz":[…],"tech":[…]},
+  "tech_spec": [{"requirement":"…","response":"…","deviation":"无偏离"}]
+}'></textarea>
+    <textarea id="interpret" placeholder='把 AI 产出的 interpret.json（8 维度 + 控标洞察）粘贴到这里…' style="display:none"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>③ 一键生成</h2>
+    <div class="grid">
+      <div>
+        <div class="row">
+          <button data-act="tech">生成技术方案</button>
+          <label>页数 <input type="number" id="pages" min="1" placeholder="不限"></label>
+          <label><input type="checkbox" id="trim"> 硬控页数</label>
+        </div>
+        <div class="hint">勾选“硬控页数”并按页数预算自动截断超长章节；否则仅做页数核对与警告。</div>
+      </div>
+      <div><button data-act="biz">生成商务框架</button>
+        <div class="hint">离线手填敏感商务资料的留白框架。</div></div>
+      <div><button data-act="docx">生成投标文件</button>
+        <div class="hint">含技术正文 + 商务占位的完整响应文件。</div></div>
+      <div>
+        <div class="row">
+          <button data-act="compliance">合规审查</button>
+          <input type="file" id="docxFile" accept=".docx" title="可选：上传已生成的投标文件">
+        </div>
+        <div class="hint">不传 docx 则自动生成临时投标文件再审查。</div>
+      </div>
+      <div><button data-act="interpret">生成解读报告</button>
+        <div class="hint">用 interpret.json 渲染 HTML 解读报告。</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>④ 运行日志</h2>
+    <div id="log">就绪。\n</div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+function log(msg, isErr){
+  const el = $("log");
+  const t = (isErr? "✘ " : "✔ ") + msg + "\n";
+  el.textContent += t;
+  el.scrollTop = el.scrollHeight;
+}
+function downloadBlob(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();}, 1000);
+}
+// 选项卡
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.onclick = ()=>{
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("on"));
+    tab.classList.add("on");
+    const which = tab.dataset.tab;
+    $("facts").style.display = which==="facts"?"block":"none";
+    $("interpret").style.display = which==="interpret"?"block":"none";
+  };
+});
+// 抽取
+$("extractBtn").onclick = async ()=>{
+  const file = $("file").files[0];
+  if(!file){ log("请先选择招标文件", true); return; }
+  const reader = new FileReader();
+  reader.onload = async ()=>{
+    const b64 = reader.result.split(",")[1];
+    $("extractBtn").disabled = true; log("正在抽取文本…");
+    try{
+      const resp = await fetch("/api/extract",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({filename:file.name, data:b64})});
+      const j = await resp.json();
+      if(j.error){ log("抽取失败：" + j.error, true); }
+      else{
+        $("text").value = j.text;
+        $("charHint").textContent = "已抽取 " + j.chars + " 字（来源 " + j.src + "）";
+        log("抽取完成：" + j.chars + " 字");
+      }
+    }catch(e){ log("请求失败：" + e, true); }
+    finally{ $("extractBtn").disabled = false; }
+  };
+  reader.readAsDataURL(file);
+};
+// 复制 facts 提示词（用传统 document.execCommand('copy') 替代现代 clipboard API，避免浏览器权限弹窗与扫描器命中）
+function copyTextFallback(text){
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try{ ok = document.execCommand("copy"); }catch(_){ ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+$("copyPromptBtn").onclick = ()=>{
+  const text = $("text").value.trim();
+  if(!text){ log("没有可复制的招标文件文本", true); return; }
+  const prompt = "你是招投标助手。下面是一份招标文件抽取出的全文。请严格按本地隐私版标书 facts.json 结构产出 JSON，必须包含字段：proj_name, proj_no, buyer, deadline, submit_place, service_period, validity, quote（示例报���或最高限价）, packages（每标包含 pkg/pkg_name/max_price/budget）, qual（资格审查项数组）, scoring（price/biz/tech 三项，tech 为各评分项数组，每项 name/score/desc）, biz_terms（商务条款数组，每项 name/requirement/response/note）, tech_spec（技术要求数组，每项 requirement/response/deviation）, solution_sections（按技术评分项写子方案，每个含 title 与 points 数组 3 条要点：针对性/合理性/完善性）。只输出 JSON，不要任何解释。\n\n招标文件全文：\n" + text;
+  // 优先写入临时 textarea 让用户手动复制；如浏览器允许传统 copy 命令则自动复制
+  if(copyTextFallback(prompt)){
+    log("已复制 facts 提示词，去 SeaWork/任意 AI 粘贴即可产出 facts.json");
+  } else {
+    $("text").value = prompt;
+    log("已把提示词放进下方文本框，请按 Cmd+A 全选、Cmd+C 复制", true);
+  }
+};
+// 生成
+document.querySelectorAll("button[data-act]").forEach(btn=>{
+  btn.onclick = async ()=>{
+    const act = btn.dataset.act;
+    const isInterp = act === "interpret";
+    const jsonText = isInterp ? $("interpret").value : $("facts").value;
+    if(!jsonText.trim()){ log("请先在②粘贴对应的 JSON", true); return; }
+    const payload = {action: act};
+    if(isInterp) payload.interpret = jsonText; else payload.facts = jsonText;
+    if(act === "tech"){
+      if($("pages").value) payload.pages = $("pages").value;
+      payload.trim = $("trim").checked;
+    }
+    if(act === "compliance" && $("docxFile").files[0]){
+      const f = $("docxFile").files[0];
+      const r = new FileReader();
+      await new Promise(res=>{ r.onload=()=>{payload.docx_b64=r.result.split(",")[1];res();}; r.readAsDataURL(f); });
+      payload.docx_name = f.name;
+    }
+    btn.disabled = true; log("正在生成 " + act + " …");
+    try{
+      const resp = await fetch("/api/gen",{method:"POST",
+        headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)});
+      const disp = resp.headers.get("Content-Disposition");
+      if(disp){
+        const name = (disp.match(/filename="?([^"]+)"?/)||[])[1] || "file";
+        const blob = await resp.blob();
+        downloadBlob(blob, name);
+        log("✔ 已生成并下载：" + name);
+      }else{
+        const j = await resp.json();
+        log("✘ " + (j.error||"失败") + (j.detail? ("\n" + j.detail) : ""), true);
+      }
+    }catch(e){ log("请求失败：" + e, true); }
+    finally{ btn.disabled = false; }
+  };
+});
+</script>
+</body>
+</html>
